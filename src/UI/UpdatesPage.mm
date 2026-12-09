@@ -611,11 +611,11 @@ FCUUpdatesModel *model() {
     return g_model;
 }
 
-// Brings Preferences forward at our page. The autotest only marks the page visible.
+// Brings Preferences forward at our page. The autotest has no window: it runs the page's show handler, as the real one does.
 void openPage(FCUUpdatesModel *m) {
 #ifdef FCU_DEBUG_HOOKS
     if (g_offscreen) {
-        m.visible = YES;
+        [m pageDidShow];
         return;
     }
 #endif
@@ -922,6 +922,17 @@ void DeliverCheckResults(int64_t checkId, std::vector<CheckResult> const& result
 void DebugSetUpdatesPageOffscreen(bool offscreen) { g_offscreen = offscreen; }
 
 void DebugHideUpdatesPage() { [model() pageDidHide]; }
+
+bool DebugDeliverAutomaticCheck(std::vector<CheckResult> const& results, bool* checking, bool* installEnabled) {
+    FCUUpdatesModel *scratch = [FCUUpdatesModel new];
+    ScopedModel scope(scratch);
+    if (!TryBeginUpdateCheck()) return false;
+    DeliverCheckResults(CurrentUpdateCheckId(), results, "", true);
+    [scratch debugCheckFirstInstallable:NO];
+    if (checking) *checking = scratch.checking;
+    if (installEnabled) *installEnabled = scratch.canInstall;
+    return scratch.visible;
+}
 
 long DebugUpdatesPageRows(bool* attached) {
     FCUUpdatesModel *m = model();
