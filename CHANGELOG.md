@@ -2,6 +2,16 @@
 
 All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2026-12-09
+
+### Fixed
+
+* Install no longer stays disabled after an automatic check opens Component Updates. The page kept saying a check was running until foobar2000 restarted.
+
+### Install
+
+Open Preferences > Tools > Component Updates, click Check Now, tick Component Updater, click Install and restart foobar2000. If Install is disabled, restart foobar2000 first.
+
 ## [0.4.0] - 2026-10-26
 
 ### Added
