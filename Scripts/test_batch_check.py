@@ -328,6 +328,10 @@ def main():
         c = t.get("concurrent", {})
         check("two back to back evaluations start 1 check, the second is refused while it runs",
               c.get("first_started") is True and c.get("second_started") is False and c.get("begun_delta") == 1 and c.get("running_after") is True, c)
+        v = t.get("delivery", {})
+        check("an automatic check that finds an update opens the hidden page, which then does not wait for that check: Install works",
+              v.get("opened") is True and v.get("checking_after") is False and v.get("install_enabled") is True
+              and v.get("running_after") is False, v)
         g = t.get("host_geometry_numbers", {})
         print(f"INFO host geometry in the real Preferences window: {t.get('host_geometry')!r}")
         check("the real Preferences window shows our page and foobar2000 sizes it to its pane", bool(t.get("host_geometry")) and g.get("super_w", -1) > 0, t.get("host_geometry"))

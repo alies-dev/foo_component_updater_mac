@@ -41,10 +41,14 @@ bool IsUpdatesPageVisible();
 void UpdatesPageVisibilityChanged(bool visible);
 
 #ifdef FCU_DEBUG_HOOKS
-// The autotest never opens Preferences: ShowUpdatesPage and the automatic popup only mark the page visible.
+// The autotest never opens Preferences: ShowUpdatesPage and the automatic popup run the page's show handler instead.
 void DebugSetUpdatesPageOffscreen(bool offscreen);
 // Like the user leaving the page.
 void DebugHideUpdatesPage();
+// Delivers `results` to a fresh, hidden page as an automatic check that found updates does (the page opens), ticks the
+// first installable row and reports whether the page still waits for a check and whether Install is enabled.
+// Returns whether the page opened. Starts a check itself; false without touching anything when one is running.
+bool DebugDeliverAutomaticCheck(std::vector<CheckResult> const& results, bool* checking, bool* installEnabled);
 // Rows the page shows (-1 when not visible) and whether it waits for a check begun elsewhere.
 long DebugUpdatesPageRows(bool* attached);
 // The page's status line ("" when not visible), and a click on its "Show built in components" checkbox.

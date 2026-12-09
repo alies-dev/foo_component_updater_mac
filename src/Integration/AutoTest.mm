@@ -208,6 +208,23 @@ void runTriggerScenario(std::shared_ptr<json> log, std::function<void()> done) {
         });
     };
 
+    // 5. An automatic check that finds an update opens the hidden page: the page must not wait for that same check.
+    auto delivery = [=] {
+        CheckResult r;
+        r.dllName = "foo_synthetic_update";
+        r.displayName = "Synthetic update";
+        r.installedVersion = "1.0.0";
+        r.latestVersion = "2.0.0";
+        r.status = UpdateStatus::UpdateAvailable;
+        r.downloadUrl = "https://example.invalid/foo_synthetic_update.fb2k-component";
+        r.assetName = "foo_synthetic_update.fb2k-component";
+        bool checking = true, installEnabled = false;
+        bool opened = DebugDeliverAutomaticCheck({r}, &checking, &installEnabled);
+        (*state)["delivery"] = {{"opened", opened}, {"checking_after", checking}, {"install_enabled", installEnabled},
+                                {"running_after", IsUpdateCheckRunning()}};
+        whenIdle([=] { finish(); });
+    };
+
     // 4. Two evaluations back to back with a due check: the second must not start a concurrent check.
     auto concurrent = [=] {
         DebugHideUpdatesPage();
@@ -219,7 +236,7 @@ void runTriggerScenario(std::shared_ptr<json> log, std::function<void()> done) {
         whenIdle([=] {
             (*state)["concurrent"]["begun_delta"] = DebugChecksBegun() - *begun0;
             DebugHideUpdatesPage();
-            finish();
+            delivery();
         });
     };
 

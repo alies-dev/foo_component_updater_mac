@@ -611,11 +611,11 @@ FCUUpdatesModel *model() {
     return g_model;
 }
 
-// Brings Preferences forward at our page. The autotest only marks the page visible.
+// Brings Preferences forward at our page. The autotest has no window: it runs the page's show handler, as the real one does.
 void openPage(FCUUpdatesModel *m) {
 #ifdef FCU_DEBUG_HOOKS
     if (g_offscreen) {
-        m.visible = YES;
+        [m pageDidShow];
         return;
     }
 #endif
@@ -905,23 +905,41 @@ void ShowUpdatesPage() {
 void DeliverCheckResults(int64_t checkId, std::vector<CheckResult> const& results, const char* emptyMessage, bool openIfClosed) {
     // Delivery ends the check (exactly once, on the main thread): until now no other check
     // could begin, so a later check can never replace the dismissal marker of this one.
+    // The page opens only after that: showing it attaches to a check that still holds the slot,
+    // and nothing would deliver to it again.
     struct Release {
-        ~Release() {
+        bool ended = false;
+        void end() {
+            if (ended) return;
+            ended = true;
             EndUpdateCheck();
             [[NSNotificationCenter defaultCenter] postNotificationName:FCUUpdateCheckCompletedNotification object:nil];
         }
+        ~Release() { end(); }
     } release;
 
     FCUUpdatesModel *m = model();
     [m finishCheckWithResults:results emptyMessage:emptyMessage && *emptyMessage ? ns(emptyMessage) : kNoComponents];
-    if (!openIfClosed || m.visible || m.dismissedCheckId == checkId || checkId != CurrentUpdateCheckId()) return;
-    openPage(m);
+    bool const open = openIfClosed && !m.visible && m.dismissedCheckId != checkId && checkId == CurrentUpdateCheckId();
+    release.end();
+    if (open) openPage(m);
 }
 
 #ifdef FCU_DEBUG_HOOKS
 void DebugSetUpdatesPageOffscreen(bool offscreen) { g_offscreen = offscreen; }
 
 void DebugHideUpdatesPage() { [model() pageDidHide]; }
+
+bool DebugDeliverAutomaticCheck(std::vector<CheckResult> const& results, bool* checking, bool* installEnabled) {
+    FCUUpdatesModel *scratch = [FCUUpdatesModel new];
+    ScopedModel scope(scratch);
+    if (!TryBeginUpdateCheck()) return false;
+    DeliverCheckResults(CurrentUpdateCheckId(), results, "", true);
+    [scratch debugCheckFirstInstallable:NO];
+    if (checking) *checking = scratch.checking;
+    if (installEnabled) *installEnabled = scratch.canInstall;
+    return scratch.visible;
+}
 
 long DebugUpdatesPageRows(bool* attached) {
     FCUUpdatesModel *m = model();
