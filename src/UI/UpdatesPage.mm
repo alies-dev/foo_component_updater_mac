@@ -905,17 +905,24 @@ void ShowUpdatesPage() {
 void DeliverCheckResults(int64_t checkId, std::vector<CheckResult> const& results, const char* emptyMessage, bool openIfClosed) {
     // Delivery ends the check (exactly once, on the main thread): until now no other check
     // could begin, so a later check can never replace the dismissal marker of this one.
+    // The page opens only after that: showing it attaches to a check that still holds the slot,
+    // and nothing would deliver to it again.
     struct Release {
-        ~Release() {
+        bool ended = false;
+        void end() {
+            if (ended) return;
+            ended = true;
             EndUpdateCheck();
             [[NSNotificationCenter defaultCenter] postNotificationName:FCUUpdateCheckCompletedNotification object:nil];
         }
+        ~Release() { end(); }
     } release;
 
     FCUUpdatesModel *m = model();
     [m finishCheckWithResults:results emptyMessage:emptyMessage && *emptyMessage ? ns(emptyMessage) : kNoComponents];
-    if (!openIfClosed || m.visible || m.dismissedCheckId == checkId || checkId != CurrentUpdateCheckId()) return;
-    openPage(m);
+    bool const open = openIfClosed && !m.visible && m.dismissedCheckId != checkId && checkId == CurrentUpdateCheckId();
+    release.end();
+    if (open) openPage(m);
 }
 
 #ifdef FCU_DEBUG_HOOKS
